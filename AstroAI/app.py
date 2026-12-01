@@ -12,6 +12,72 @@ from tkinter import filedialog, messagebox
 from pypdf import PdfReader
 from web_search import search_web
 
+# =========================================================
+# MATEMATIKAI FORMÁZÁS
+# =========================================================
+
+def format_math_text(text):
+
+    # Matematikai jelölések
+    replacements = {
+        r"\approx": "≈",
+        r"\cdot": "·",
+        r"\times": "×",
+        r"\div": "÷",
+        r"\pi": "π",
+        r"\le": "≤",
+        r"\ge": "≥",
+        r"\neq": "≠",
+        r"\infty": "∞",
+    }
+
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+
+    # Hatványok
+    superscripts = {
+        "0": "⁰",
+        "1": "¹",
+        "2": "²",
+        "3": "³",
+        "4": "⁴",
+        "5": "⁵",
+        "6": "⁶",
+        "7": "⁷",
+        "8": "⁸",
+        "9": "⁹",
+    }
+
+    def convert_power(match):
+        power = match.group(1) or match.group(2)
+        return "".join(
+            superscripts.get(char, char)
+            for char in power
+        )
+
+    text = re.sub(
+        r"\^\{([^{}]+)\}|\^([0-9]+)",
+        convert_power,
+        text
+    )
+
+    # Négyzetgyök
+    text = re.sub(
+        r"\\sqrt\{([^{}]*)\}",
+        r"√(\1)",
+        text
+    )
+
+    # Felesleges matematikai határolók
+    text = text.replace("$$", "")
+    text = text.replace("$", "")
+    text = text.replace(r"\(", "")
+    text = text.replace(r"\)", "")
+    text = text.replace(r"\[", "")
+    text = text.replace(r"\]", "")
+
+    return text
+
 
 # =========================================================
 # BEÁLLÍTÁSOK
@@ -163,6 +229,12 @@ def user_language_file(email):
     return os.path.join(
         user_folder(email),
         "language_memory.json"
+    )
+
+def user_conversation_file(email):
+    return os.path.join(
+        user_folder(email),
+        "conversation.json"
     )
 
 
@@ -969,6 +1041,7 @@ class AstroAIApp(ctk.CTk):
         self.current_user = None
         self.knowledge = []
         self.language_memory = []
+        self.conversation = []
 
         self.thinking = False
         self.thinking_index = 0
@@ -1020,6 +1093,10 @@ class AstroAIApp(ctk.CTk):
 
         self.knowledge = load_knowledge(email)
         self.language_memory = load_language_memory(email)
+        self.conversation = load_json(
+    user_conversation_file(email),
+    []
+)
 
         self.deiconify()
         self.create_layout()
@@ -1045,6 +1122,7 @@ class AstroAIApp(ctk.CTk):
         self.current_user = None
         self.knowledge = []
         self.language_memory = []
+        self.conversation = []
 
         for widget in self.winfo_children():
             if isinstance(widget, ctk.CTkToplevel):
@@ -1527,7 +1605,7 @@ class AstroAIApp(ctk.CTk):
 
         ctk.CTkLabel(
             bubble,
-            text=message,
+            text=format_math_text(message),
             font=("Segoe UI", 14),
             text_color=TEXT,
             wraplength=700,
@@ -1589,7 +1667,9 @@ class AstroAIApp(ctk.CTk):
 
     def update_ai_stream_message(self, text):
         if self.streaming_label is not None:
-            self.streaming_label.configure(text=text)
+            self.streaming_label.configure(
+                text=format_math_text(text)
+            )
             self.after(0, self.scroll_chat)
 
     def finish_ai_stream_message(self):
@@ -1865,6 +1945,7 @@ reagálj.
                             + pdf_context
                             + web_context
                     },
+                    *self.conversation[-10:],
                     {
                         "role": "user",
                         "content": message
@@ -1932,6 +2013,27 @@ reagálj.
 
     def ai_finished(self, answer, user_message=""):
         self.stop_thinking()
+
+        if user_message and self.current_user:
+            self.conversation.append({
+                "role": "user",
+                "content": user_message
+            })
+
+            self.conversation.append({
+                "role": "assistant",
+                "content": answer
+            })
+
+            # Maximum 100 üzenet megőrzése
+            self.conversation = self.conversation[-100:]
+
+            save_json(
+                user_conversation_file(
+                    self.current_user["email"]
+                ),
+                self.conversation
+            )
 
         if self.streaming_label is not None:
             self.update_ai_stream_message(answer)
