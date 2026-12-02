@@ -13,6 +13,10 @@ Az ollama-át külön kell telepítened innen: https://ollama.com/download/windo
 Az ollama weboldalon kövesd az utasításokat és telepísd. Az AstroAI meg fogja találni
 bárhova is telepíted**
 
+Ha először hiba üzenetet ad a válasznál akkor egy sima adminisztrátoros
+powershell-be be kell írni azt hogy *ollama serve*
+Ez mindössze annyit csinál hogy elindítja a szervert.
+
 Az angoltudása nem tökéletes, mivel az elsődleges nyelve a magyar.
 
 
